@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using BeeEscape.Game;
+using BeeEscape.Services;
 
 namespace BeeEscape;
 
@@ -11,11 +12,17 @@ public partial class MainForm : Form
 {
     private readonly GameEngine _engine;
     private readonly GameRenderer _renderer = new();
+    private readonly HighScoreRepository _highScores = new();
+    private readonly SoundEffects _sounds = new();
+    private readonly AutoPilot _autoPilot = new();
     private readonly Stopwatch _clock = new();
     private TimeSpan _lastTick;
 
     // Tuş basılı tutulduğunda Windows'un ürettiği tekrar eden KeyDown olaylarını yok saymak için.
     private bool _flapKeyHeld;
+
+    // Bu oyun sırasında demo modu hiç açıldıysa skor rekor sayılmaz.
+    private bool _demoUsedThisRun;
 
     public MainForm()
     {
@@ -24,10 +31,13 @@ public partial class MainForm : Form
         cmbDifficulty.DataSource = Enum.GetValues<DifficultyLevel>();
         cmbDifficulty.SelectedItem = DifficultyLevel.Normal;
 
+        _highScores.Load();
+
         _engine = new GameEngine(gameCanvas.ClientSize, DifficultyLevel.Normal);
-        _engine.ScoreChanged += (_, _) => UpdateHud();
+        _engine.ScoreChanged += Engine_ScoreChanged;
         _engine.LevelChanged += (_, _) => UpdateHud();
         _engine.StateChanged += Engine_StateChanged;
+        _engine.Flapped += (_, _) => _sounds.PlayFlap();
 
         UpdateHud();
         Engine_StateChanged(this, EventArgs.Empty);
@@ -54,6 +64,7 @@ public partial class MainForm : Form
         float deltaTime = (float)(now - _lastTick).TotalSeconds;
         _lastTick = now;
 
+        _autoPilot.Update(_engine, deltaTime);
         _engine.Update(deltaTime);
         gameCanvas.Invalidate();
     }
@@ -91,6 +102,14 @@ public partial class MainForm : Form
                 _engine.TogglePause();
                 break;
 
+            case Keys.M:
+                chkSound.Checked = !chkSound.Checked;
+                break;
+
+            case Keys.D:
+                ToggleDemoMode();
+                break;
+
             default:
                 return;
         }
@@ -117,8 +136,9 @@ public partial class MainForm : Form
 
     private void MainForm_Deactivate(object? sender, EventArgs e)
     {
-        // Pencere arka plana geçerse oyun otomatik duraklatılır.
-        _engine.Pause();
+        // Pencere arka plana geçerse oyun otomatik duraklatılır (demo modu hariç).
+        if (!_autoPilot.IsEnabled)
+            _engine.Pause();
         _flapKeyHeld = false;
     }
 
@@ -144,38 +164,94 @@ public partial class MainForm : Form
         gameCanvas.Focus();
     }
 
+    private void chkSound_CheckedChanged(object? sender, EventArgs e)
+    {
+        _sounds.IsEnabled = chkSound.Checked;
+        gameCanvas.Focus();
+    }
+
     private void StartNewGame()
     {
+        _renderer.IsNewRecord = false;
+        _demoUsedThisRun = _autoPilot.IsEnabled;
         _engine.Reset(SelectedDifficulty);
         gameCanvas.Invalidate();
+    }
+
+    private void ToggleDemoMode()
+    {
+        _autoPilot.IsEnabled = !_autoPilot.IsEnabled;
+        _renderer.IsDemoMode = _autoPilot.IsEnabled;
+        _demoUsedThisRun |= _autoPilot.IsEnabled;
+        // Oyun bitmişken demo açılırsa yeni oyun otomatik başlar.
+        if (_autoPilot.IsEnabled && _engine.State == GameState.GameOver)
+            StartNewGame();
+        UpdateStatus();
+    }
+
+    // ---------------------------------------------------------------
+    // Oyun motoru olayları
+    // ---------------------------------------------------------------
+
+    private void Engine_ScoreChanged(object? sender, EventArgs e)
+    {
+        if (_engine.Score > 0)
+            _sounds.PlayScore();
+        UpdateHud();
+    }
+
+    private void Engine_StateChanged(object? sender, EventArgs e)
+    {
+        if (_engine.State == GameState.GameOver)
+            OnGameOver();
+
+        btnPause.Text = _engine.State == GameState.Paused ? "Devam Et" : "Duraklat";
+        btnPause.Enabled = _engine.State is GameState.Running or GameState.Paused;
+        UpdateHud();
+        UpdateStatus();
+    }
+
+    private void OnGameOver()
+    {
+        _sounds.PlayHit();
+
+        // Demo modunda elde edilen skorlar rekor tablosuna yazılmaz.
+        _renderer.IsNewRecord = !_demoUsedThisRun && _highScores.TrySubmit(_engine.Difficulty, _engine.Score);
+        _renderer.HighScore = _highScores.GetHighScore(_engine.Difficulty);
     }
 
     // ---------------------------------------------------------------
     // Arayüz güncellemeleri
     // ---------------------------------------------------------------
 
-    private void Engine_StateChanged(object? sender, EventArgs e)
-    {
-        btnPause.Text = _engine.State == GameState.Paused ? "Devam Et" : "Duraklat";
-        btnPause.Enabled = _engine.State is GameState.Running or GameState.Paused;
-        UpdateStatus();
-    }
-
     private void UpdateHud()
     {
+        int highScore = _highScores.GetHighScore(_engine.Difficulty);
+        _renderer.HighScore = highScore;
+
         lblScore.Text = $"Skor: {_engine.Score}";
+        lblHighScore.Text = $"En Yüksek: {highScore}";
         lblLevel.Text = $"Seviye: {_engine.Level}";
         lblSpeed.Text = $"Hız: {_engine.Speed:0}";
     }
 
     private void UpdateStatus()
     {
+        if (_highScores.LastError is { } error)
+        {
+            lblStatus.Text = error;
+            return;
+        }
+
+        string demo = _autoPilot.IsEnabled ? " [DEMO]" : string.Empty;
         lblStatus.Text = _engine.State switch
         {
-            GameState.Ready => $"Hazır ({_engine.Difficulty}) — başlamak için SPACE / ↑ tuşuna basın",
-            GameState.Running => "Oyun devam ediyor — SPACE / ↑: uç, P: duraklat",
+            GameState.Ready => $"Hazır ({_engine.Difficulty}) — başlamak için SPACE / ↑ tuşuna basın{demo}",
+            GameState.Running => $"Oyun devam ediyor — SPACE / ↑: uç, P: duraklat{demo}",
             GameState.Paused => "Duraklatıldı — devam etmek için P",
-            GameState.GameOver => $"Game Over! Skor: {_engine.Score} — yeni oyun için ENTER",
+            GameState.GameOver => _renderer.IsNewRecord
+                ? $"Game Over! Yeni rekor: {_engine.Score} — yeni oyun için ENTER"
+                : $"Game Over! Skor: {_engine.Score} — yeni oyun için ENTER{demo}",
             _ => string.Empty
         };
     }
@@ -184,5 +260,6 @@ public partial class MainForm : Form
     {
         gameTimer.Stop();
         _renderer.Dispose();
+        _sounds.Dispose();
     }
 }

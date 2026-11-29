@@ -20,6 +20,9 @@ public sealed class GameRenderer : IDisposable
     /// <summary>Son oyunda yeni rekor kırıldıysa true.</summary>
     public bool IsNewRecord { get; set; }
 
+    /// <summary>Demo (otomatik oynatma) modu açıksa ekranda belirtilir.</summary>
+    public bool IsDemoMode { get; set; }
+
     public void Render(Graphics g, GameEngine engine)
     {
         g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -36,18 +39,22 @@ public sealed class GameRenderer : IDisposable
         if (engine.State != GameState.Ready)
             DrawScore(g, engine);
 
+        if (IsDemoMode)
+            g.DrawString("DEMO MODU (D ile kapat)", _textFont, Brushes.White, 10, engine.GroundY + 30);
+
         switch (engine.State)
         {
             case GameState.Ready:
-                DrawPanel(g, engine.FieldSize, "ARI KAÇIŞI",
-                    "Başlamak için SPACE / ↑ veya tıkla\n\nP: Duraklat   Enter: Yeni oyun");
+                // Hazır ekranında panel, süzülen arının altında kalacak şekilde aşağıda çizilir.
+                DrawPanel(g, engine.FieldSize, engine.FieldSize.Height * 0.52f, "ARI KAÇIŞI",
+                    "Başlamak için SPACE / ↑ veya tıkla\n\nP: Duraklat   Enter: Yeni oyun\nM: Ses aç/kapat   D: Demo modu");
                 break;
             case GameState.Paused:
-                DrawPanel(g, engine.FieldSize, "DURAKLATILDI", "Devam etmek için P tuşuna bas");
+                DrawPanel(g, engine.FieldSize, CenteredTop(engine.FieldSize), "DURAKLATILDI", "Devam etmek için P tuşuna bas");
                 break;
             case GameState.GameOver:
                 string record = IsNewRecord ? "\n★ YENİ REKOR! ★" : string.Empty;
-                DrawPanel(g, engine.FieldSize, "GAME OVER",
+                DrawPanel(g, engine.FieldSize, CenteredTop(engine.FieldSize), "GAME OVER",
                     $"Skor: {engine.Score}     En yüksek: {HighScore}{record}\n\nYeniden başlamak için ENTER");
                 break;
         }
@@ -61,9 +68,13 @@ public sealed class GameRenderer : IDisposable
         g.DrawString(engine.Score.ToString(), _scoreFont, Brushes.White, rect, _center);
     }
 
-    private void DrawPanel(Graphics g, Size field, string title, string text)
+    private const float PanelHeight = 210f;
+
+    private static float CenteredTop(Size field) => field.Height / 2f - PanelHeight / 2f - 20f;
+
+    private void DrawPanel(Graphics g, Size field, float top, string title, string text)
     {
-        var panel = new RectangleF(40, field.Height / 2f - 120, field.Width - 80, 200);
+        var panel = new RectangleF(40, top, field.Width - 80, PanelHeight);
 
         using (var path = RoundedRect(panel, 18))
         using (var fill = new SolidBrush(Color.FromArgb(200, 20, 15, 45)))

@@ -35,6 +35,7 @@ partial class MainForm
         lblLevel = new Label();
         lblSpeed = new Label();
         cmbDifficulty = new ComboBox();
+        chkSound = new CheckBox();
         btnNewGame = new Button();
         btnPause = new Button();
         gameCanvas = new BeeEscape.Controls.GameCanvas();
@@ -53,6 +54,7 @@ partial class MainForm
         pnlTop.Controls.Add(lblLevel);
         pnlTop.Controls.Add(lblSpeed);
         pnlTop.Controls.Add(cmbDifficulty);
+        pnlTop.Controls.Add(chkSound);
         pnlTop.Controls.Add(btnNewGame);
         pnlTop.Controls.Add(btnPause);
         pnlTop.Dock = DockStyle.Top;
@@ -113,6 +115,21 @@ partial class MainForm
         cmbDifficulty.TabIndex = 4;
         cmbDifficulty.TabStop = false;
         cmbDifficulty.SelectionChangeCommitted += cmbDifficulty_SelectionChangeCommitted;
+        //
+        // chkSound
+        //
+        chkSound.AutoSize = true;
+        chkSound.Checked = true;
+        chkSound.CheckState = CheckState.Checked;
+        chkSound.ForeColor = Color.Gainsboro;
+        chkSound.Location = new Point(200, 34);
+        chkSound.Name = "chkSound";
+        chkSound.Size = new Size(64, 19);
+        chkSound.TabIndex = 7;
+        chkSound.TabStop = false;
+        chkSound.Text = "Ses (M)";
+        chkSound.UseVisualStyleBackColor = true;
+        chkSound.CheckedChanged += chkSound_CheckedChanged;
         //
         // btnNewGame
         //
@@ -209,6 +226,7 @@ partial class MainForm
     private Label lblLevel;
     private Label lblSpeed;
     private ComboBox cmbDifficulty;
+    private CheckBox chkSound;
     private Button btnNewGame;
     private Button btnPause;
     private BeeEscape.Controls.GameCanvas gameCanvas;

@@ -19,6 +19,9 @@ public sealed class GameEngine
 
     private const float GapMargin = 60f;
 
+    /// <summary>Art arda gelen iki engelin boşlukları arasındaki en büyük dikey fark (oyun adil kalsın diye).</summary>
+    private const float MaxGapShift = 160f;
+
     private readonly Random _random;
     private readonly List<PillarPair> _pillars = new();
     private DifficultySettings _settings;
@@ -73,9 +76,12 @@ public sealed class GameEngine
 
         _pillars.Clear();
         float startX = FieldSize.Width + 120f;
+        float? previousGapTop = null;
         for (int i = 0; i < PillarCount; i++)
         {
-            _pillars.Add(new PillarPair(startX + i * PillarSpacing, RandomGapTop(), _settings.GapHeight, GroundY));
+            float gapTop = RandomGapTop(previousGapTop);
+            _pillars.Add(new PillarPair(startX + i * PillarSpacing, gapTop, _settings.GapHeight, GroundY));
+            previousGapTop = gapTop;
         }
 
         ScoreChanged?.Invoke(this, EventArgs.Empty);
@@ -172,8 +178,8 @@ public sealed class GameEngine
         {
             if (!pillar.IsOffScreen) continue;
 
-            float rightMostX = _pillars.Max(p => p.X);
-            pillar.Reposition(rightMostX + PillarSpacing, RandomGapTop(), _settings.GapHeight);
+            PillarPair rightMost = _pillars.MaxBy(p => p.X)!;
+            pillar.Reposition(rightMost.X + PillarSpacing, RandomGapTop(rightMost.GapTop), _settings.GapHeight);
         }
     }
 
@@ -200,11 +206,22 @@ public sealed class GameEngine
         }
     }
 
-    private float RandomGapTop()
+    /// <summary>
+    /// Yeni bir engel için rastgele boşluk konumu üretir. Bir önceki engel verilirse
+    /// yeni boşluk ondan en fazla <see cref="MaxGapShift"/> kadar uzakta olur.
+    /// </summary>
+    private float RandomGapTop(float? previousGapTop = null)
     {
-        int min = (int)GapMargin;
-        int max = (int)(GroundY - _settings.GapHeight - GapMargin);
-        return _random.Next(min, Math.Max(min + 1, max));
+        float min = GapMargin;
+        float max = Math.Max(min + 1, GroundY - _settings.GapHeight - GapMargin);
+
+        if (previousGapTop is float previous)
+        {
+            min = Math.Max(min, previous - MaxGapShift);
+            max = Math.Min(max, previous + MaxGapShift);
+        }
+
+        return min + (float)_random.NextDouble() * (max - min);
     }
 
     private Bee CreateBee() => new(FieldSize.Width * 0.25f, FieldSize.Height * 0.4f);
