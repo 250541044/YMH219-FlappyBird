@@ -1,0 +1,10 @@
+# Satır sonlarını Git otomatik olarak normalleştirsin
+* text=auto
+
+*.cs     text diff=csharp
+*.csproj text
+*.sln    text eol=crlf
+*.md     text
+*.png    binary
+*.jpg    binary
+*.wav    binary

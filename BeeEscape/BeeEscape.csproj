@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>BeeEscape</RootNamespace>
+    <AssemblyName>BeeEscape</AssemblyName>
+    <AssemblyTitle>Arı Kaçışı - YMH219 Ödev 1</AssemblyTitle>
+    <!-- .NET 8 kurulu değilse daha yeni bir .NET sürümünde de çalışabilsin -->
+    <RollForward>Major</RollForward>
+    <CheckEolTargetFramework>false</CheckEolTargetFramework>
+  </PropertyGroup>
+
+</Project>
